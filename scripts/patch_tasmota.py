@@ -121,6 +121,14 @@ int8_t ir_rf_period_offset = 0;
 """
 
 
+def upstream_has_steady_carrier(src):
+    """Tasmota 16.1.0 took over our carrier fix (arendst/Tasmota#25176): the loop
+    runs from IRAM and every IRsend object gets the period offset from the
+    global ir_send_period_offset. Then only the self-check is left to add."""
+    lib = src / "lib/lib_basic/IRremoteESP8266/IRremoteESP8266/src"
+    return "void setPeriodOffset(int8_t offset);" in (lib / "IRsend.h").read_text()
+
+
 def steady_ir_carrier(src):
     lib = src / "lib/lib_basic/IRremoteESP8266/IRremoteESP8266/src"
     p = lib / "IRsend.cpp"
@@ -229,11 +237,25 @@ void IrRfWebSensor(void) {
 """
 
 
-def carrier_self_check(src):
+# Upstream's own calibration in IrInit(). Ours replaces it: it measures twice
+# (before and after), so the result can be shown, with 2 x 20 ms instead of 65 ms.
+UPSTREAM_CALIBRATION = re.compile(
+    r"\n#ifdef ESP32\n(?:    //[^\n]*\n)*    IRsend cal = IrSendInitGPIO\(\);\n"
+    r"    ir_send_period_offset = cal\.calibrate\(38000\);\n    AddLog\([^\n]*\n#endif")
+
+
+def carrier_self_check(src, upstream_carrier):
     p = src / "tasmota/tasmota_xdrv_driver/xdrv_05_irremote_full.ino"
     s = p.read_text()
     w = "xdrv_05_irremote_full.ino"
-    s = replace_once(s, "void IrInit(void) {\n", SELF_CHECK.lstrip("\n") + "void IrInit(void) {\n", w)
+    check = SELF_CHECK.lstrip("\n")
+    if upstream_carrier:
+        s, n = UPSTREAM_CALIBRATION.subn("", s)
+        if n != 1:
+            fail(f"expected exactly one carrier calibration in IrInit of {w}, found {n}")
+        check = replace_once(check, "extern int8_t ir_rf_period_offset;\n", "", "SELF_CHECK")
+        check = check.replace("ir_rf_period_offset", "ir_send_period_offset")
+    s = replace_once(s, "void IrInit(void) {\n", check + "void IrInit(void) {\n", w)
     m = re.search(r"void IrInit\(void\) \{\n(.*?)\n\}\n", s, re.S)
     if not m:
         fail(f"function IrInit not found in {w}")
@@ -265,9 +287,12 @@ def main():
     enable_rc_switch(src)
     upstream = add_fan_protocol(src)
     log_raw_timings(src)
-    steady_ir_carrier(src)
-    carrier_self_check(src)
-    print(f"patch_tasmota: ok ({upstream} upstream RF protocols, fan protocol {FAN_PROTOCOL})")
+    upstream_carrier = upstream_has_steady_carrier(src)
+    if not upstream_carrier:
+        steady_ir_carrier(src)
+    carrier_self_check(src, upstream_carrier)
+    print(f"patch_tasmota: ok ({upstream} upstream RF protocols, fan protocol {FAN_PROTOCOL}, "
+          f"carrier fix {'from Tasmota' if upstream_carrier else 'added'})")
 
 
 if __name__ == "__main__":
