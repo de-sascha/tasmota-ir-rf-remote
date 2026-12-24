@@ -20,6 +20,12 @@ building something half-changed.
 | `tasmota/tasmota_xdrv_driver/xdrv_17_rcswitch.ino` | With log level 4 (`WebLog 4`), the raw pulse lengths of each received code are logged as `RFR: Raw …`. | To measure unknown remotes, see [rf-remotes.md](rf-remotes.md). Costs nothing at normal log levels. |
 | `lib/lib_basic/IRremoteESP8266/…/IRsend.cpp`, `IRtimer.cpp` and `xdrv_05_irremote_full.ino` | The infrared carrier loop runs from fast internal RAM (IRAM) and switches the LED directly. At start-up the box measures the loop, corrects the carrier period to 38 kHz and measures again. The result is in the log (`IR : carrier 38.x kHz OK …`, or an error outside 36-40 kHz), on the main page (*IR carrier*) and in the sensor telemetry (`"IR":{"Carrier":38.x}`). Without IR and radio pins, the main page shows a hint to set the template. | The 38 kHz carrier is made in software, so its frequency depends on how fast the loop runs. From flash it came out at 28.7 kHz in r1 (official image: 34.7 kHz), and a GREE air conditioner took only 25 of 40 commands. Side effect: the IR LED sends two 20 ms bursts at start-up; they carry no command. |
 
+Tasmota 16.1.0 took over the carrier fix
+([#25176](https://github.com/arendst/Tasmota/pull/25176)). From that version on,
+the script leaves `IRsend.cpp` and `IRtimer.cpp` alone and only adds the
+self-check to `xdrv_05_irremote_full.ino`, in place of Tasmota's own one-time
+calibration. Older versions still get the full fix.
+
 `platformio_override.ini` defines the build `tasmota32-ir-rf`. It is the
 official `tasmota32-ir` plus the radio library folder `lib/lib_rf`, and it sets
 the update address to this project's latest tested release.
