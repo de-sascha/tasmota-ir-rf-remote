@@ -11,6 +11,17 @@ means it has.
 
 <!-- releases: new entries go directly below this line -->
 
+## [v16.1.0-r1] - 2026-12-24
+
+Built automatically on [Tasmota 16.1.0](https://github.com/arendst/Tasmota/releases/tag/v16.1.0).
+
+### Changed
+
+- Based on Tasmota 16.1.0. The ir-rf additions are unchanged.
+
+**Hardware test:** pending
+
+
 ## [v16.0.0-r3] - 2026-10-21
 
 Built on [Tasmota 16.0.0](https://github.com/arendst/Tasmota/releases/tag/v16.0.0).
